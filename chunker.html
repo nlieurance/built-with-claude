@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chunk</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink: #1a1714;
+    --paper: #f5f0e8;
+    --accent: #c94a2a;
+    --rule: #d4c9b0;
+    --muted: #8a7f6e;
+    --mono: 'DM Mono', monospace;
+    --serif: 'Fraunces', serif;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 13px;
+    min-height: 100vh;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+  }
+
+  header {
+    border-bottom: 2px solid var(--ink);
+    padding: 18px 32px;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+  }
+
+  header h1 {
+    font-family: var(--serif);
+    font-weight: 300;
+    font-size: 28px;
+    letter-spacing: -0.5px;
+  }
+
+  header span {
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 0;
+  }
+
+  .pane {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .pane + .pane { border-left: 2px solid var(--ink); }
+
+  .pane-header {
+    border-bottom: 1px solid var(--rule);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(0,0,0,0.02);
+    flex-shrink: 0;
+  }
+
+  .pane-label {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .pane-body {
+    flex: 1;
+    overflow: auto;
+    padding: 20px;
+  }
+
+  textarea {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    resize: none;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--ink);
+    line-height: 1.7;
+  }
+
+  /* drop zone overlay */
+  #drop-overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(201,74,42,0.08);
+    border: 3px dashed var(--accent);
+    z-index: 10;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--serif);
+    font-size: 22px;
+    color: var(--accent);
+    pointer-events: none;
+  }
+
+  .left-pane { position: relative; }
+
+  /* controls */
+  footer {
+    border-top: 2px solid var(--ink);
+    padding: 14px 32px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+
+  .control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  label {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  input[type=number] {
+    width: 64px;
+    background: transparent;
+    border: 1px solid var(--rule);
+    border-bottom-color: var(--ink);
+    padding: 3px 6px;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input[type=number]:focus { border-bottom-color: var(--accent); }
+
+  select {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--ink);
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--ink);
+    outline: none;
+    padding: 3px 4px;
+    cursor: pointer;
+  }
+
+  button {
+    margin-left: auto;
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    padding: 8px 22px;
+    cursor: pointer;
+    transition: background 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+  button:hover { background: var(--accent); }
+  button:active { transform: scale(0.98); }
+
+  #copy-btn {
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    margin-left: 0;
+  }
+  #copy-btn:hover { border-color: var(--ink); background: transparent; color: var(--ink); }
+
+  /* chunk display */
+  .chunk-list { display: flex; flex-direction: column; gap: 0; }
+
+  .chunk {
+    border-bottom: 1px solid var(--rule);
+    padding: 14px 0;
+    animation: fadeIn 0.2s ease both;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .chunk-meta {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+
+  .chunk-num {
+    font-size: 10px;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    font-weight: 500;
+    min-width: 32px;
+  }
+
+  .chunk-stats {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+  }
+
+  .chunk-text {
+    line-height: 1.65;
+    color: var(--ink);
+    white-space: pre-wrap;
+    word-break: break-word;
+    padding-left: 42px;
+  }
+
+  .empty-state {
+    color: var(--muted);
+    font-style: italic;
+    font-family: var(--serif);
+    font-size: 15px;
+    margin-top: 8px;
+  }
+
+  .stats-bar {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Chunk</h1>
+  <span>document splitter for knowledge bases</span>
+</header>
+
+<main>
+  <!-- Input pane -->
+  <div class="pane left-pane" id="left-pane">
+    <div id="drop-overlay">Drop file here</div>
+    <div class="pane-header">
+      <span class="pane-label">Input</span>
+      <span class="stats-bar" id="input-stats"></span>
+    </div>
+    <div class="pane-body">
+      <textarea id="input" placeholder="Paste text here, or drop a .txt / .md file…" spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <!-- Output pane -->
+  <div class="pane">
+    <div class="pane-header">
+      <span class="pane-label">Chunks</span>
+      <div style="display:flex;gap:10px;align-items:center">
+        <span class="stats-bar" id="chunk-stats"></span>
+        <button id="copy-btn" style="padding:4px 12px;font-size:11px">Copy JSON</button>
+      </div>
+    </div>
+    <div class="pane-body">
+      <div class="chunk-list" id="output">
+        <p class="empty-state">Chunks will appear here.</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="control">
+    <label>Strategy</label>
+    <select id="strategy">
+      <option value="tokens">Token size</option>
+      <option value="sentences">Sentences</option>
+      <option value="paragraphs">Paragraphs</option>
+    </select>
+  </div>
+  <div class="control" id="size-control">
+    <label>Chunk size</label>
+    <input type="number" id="chunk-size" value="256" min="1" max="8192">
+  </div>
+  <div class="control" id="overlap-control">
+    <label>Overlap</label>
+    <input type="number" id="overlap" value="32" min="0" max="512">
+  </div>
+  <div class="control" id="count-control" style="display:none">
+    <label>Per chunk</label>
+    <input type="number" id="chunk-count" value="5" min="1" max="100">
+  </div>
+  <button id="chunk-btn">Chunk →</button>
+</footer>
+
+<script>
+  // ── Chunking logic ──────────────────────────────────────────────────────────
+
+  function approxTokens(text) {
+    // ~4 chars per token (GPT-style rough estimate)
+    return Math.ceil(text.length / 4);
+  }
+
+  function chunkByTokens(text, size, overlap) {
+    // Split into words, group by token budget
+    const words = text.split(/\s+/).filter(Boolean);
+    const chunks = [], step = Math.max(1, size - overlap);
+    let i = 0;
+    while (i < words.length) {
+      let buf = [], toks = 0, j = i;
+      while (j < words.length) {
+        const wt = approxTokens(words[j] + ' ');
+        if (toks + wt > size && buf.length > 0) break;
+        buf.push(words[j++]);
+        toks += wt;
+      }
+      if (buf.length) chunks.push(buf.join(' '));
+      i += step;
+      if (i >= words.length) break;
+    }
+    return chunks;
+  }
+
+  function chunkBySentences(text, n, overlap) {
+    const sents = text.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g) || [text];
+    const chunks = [], step = Math.max(1, n - overlap);
+    for (let i = 0; i < sents.length; i += step) {
+      chunks.push(sents.slice(i, i + n).join('').trim());
+      if (i + n >= sents.length) break;
+    }
+    return chunks.filter(Boolean);
+  }
+
+  function chunkByParagraphs(text, n, overlap) {
+    const paras = text.split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
+    const chunks = [], step = Math.max(1, n - overlap);
+    for (let i = 0; i < paras.length; i += step) {
+      chunks.push(paras.slice(i, i + n).join('\n\n'));
+      if (i + n >= paras.length) break;
+    }
+    return chunks.filter(Boolean);
+  }
+
+  function chunk(text, strategy, size, overlap, count) {
+    text = text.trim();
+    if (!text) return [];
+    if (strategy === 'tokens')     return chunkByTokens(text, size, overlap);
+    if (strategy === 'sentences')  return chunkBySentences(text, count, overlap);
+    if (strategy === 'paragraphs') return chunkByParagraphs(text, count, overlap);
+    return [];
+  }
+
+  // ── UI ──────────────────────────────────────────────────────────────────────
+
+  const inputEl   = document.getElementById('input');
+  const outputEl  = document.getElementById('output');
+  const stratEl   = document.getElementById('strategy');
+  const sizeEl    = document.getElementById('chunk-size');
+  const overlapEl = document.getElementById('overlap');
+  const countEl   = document.getElementById('chunk-count');
+  const sizeCtrl  = document.getElementById('size-control');
+  const overlapCtrl = document.getElementById('overlap-control');
+  const countCtrl = document.getElementById('count-control');
+  const inputStats  = document.getElementById('input-stats');
+  const chunkStats  = document.getElementById('chunk-stats');
+
+  let lastChunks = [];
+
+  stratEl.addEventListener('change', () => {
+    const s = stratEl.value;
+    sizeCtrl.style.display   = s === 'tokens'     ? '' : 'none';
+    overlapCtrl.style.display = s === 'paragraphs' ? 'none' : '';
+    countCtrl.style.display   = s !== 'tokens'     ? '' : 'none';
+  });
+
+  inputEl.addEventListener('input', updateInputStats);
+
+  function updateInputStats() {
+    const t = inputEl.value;
+    if (!t.trim()) { inputStats.textContent = ''; return; }
+    inputStats.textContent = `${t.length} chars · ~${approxTokens(t)} tokens`;
+  }
+
+  document.getElementById('chunk-btn').addEventListener('click', () => {
+    const text     = inputEl.value;
+    const strategy = stratEl.value;
+    const size     = parseInt(sizeEl.value) || 256;
+    const overlap  = parseInt(overlapEl.value) || 0;
+    const count    = parseInt(countEl.value) || 5;
+
+    lastChunks = chunk(text, strategy, size, overlap, count);
+    render(lastChunks);
+  });
+
+  document.getElementById('copy-btn').addEventListener('click', () => {
+    if (!lastChunks.length) return;
+    const json = JSON.stringify(lastChunks.map((text, i) => ({
+      id: i,
+      text,
+      tokens: approxTokens(text)
+    })), null, 2);
+    navigator.clipboard.writeText(json);
+    const btn = document.getElementById('copy-btn');
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy JSON', 1400);
+  });
+
+  function render(chunks) {
+    if (!chunks.length) {
+      outputEl.innerHTML = '<p class="empty-state">No chunks produced.</p>';
+      chunkStats.textContent = '';
+      return;
+    }
+    const avgTok = Math.round(chunks.reduce((s, c) => s + approxTokens(c), 0) / chunks.length);
+    chunkStats.textContent = `${chunks.length} chunks · avg ~${avgTok} tokens`;
+    outputEl.innerHTML = '';
+    chunks.forEach((text, i) => {
+      const div = document.createElement('div');
+      div.className = 'chunk';
+      div.style.animationDelay = `${Math.min(i * 30, 300)}ms`;
+      div.innerHTML = `
+        <div class="chunk-meta">
+          <span class="chunk-num">#${String(i+1).padStart(2,'0')}</span>
+          <span class="chunk-stats">${text.length} chars · ~${approxTokens(text)} tokens</span>
+        </div>
+        <div class="chunk-text">${escHtml(text)}</div>`;
+      outputEl.appendChild(div);
+    });
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // ── Drag & Drop ─────────────────────────────────────────────────────────────
+
+  const leftPane = document.getElementById('left-pane');
+  const overlay  = document.getElementById('drop-overlay');
+
+  leftPane.addEventListener('dragover', e => {
+    e.preventDefault();
+    overlay.style.display = 'flex';
+  });
+  leftPane.addEventListener('dragleave', () => overlay.style.display = 'none');
+  leftPane.addEventListener('drop', e => {
+    e.preventDefault();
+    overlay.style.display = 'none';
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      inputEl.value = ev.target.result;
+      updateInputStats();
+    };
+    reader.readAsText(file);
+  });
+</script>
+</body>
+</html>
